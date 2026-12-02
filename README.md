@@ -1,3 +1,3 @@
 # Kharcha Book - Track. Save. Grow.
 
-A modern, 100% offline-first personal expense tracker with IndexedDB storage, automated local backup, and PWA installation support.
+Offline-first personal expense tracker PWA powered by IndexedDB with automatic localStorage backup, lent/borrowed payment reminders, WhatsApp & Web Share integration, monthly budgets, and visual charts.

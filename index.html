@@ -4,8 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kharcha Book - Track. Save. Grow.</title>
-    <!-- PWA Manifest -->
+    <!-- PWA Manifest & Icons -->
     <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
     <meta name="theme-color" content="#16a34a">
     <!-- Tailwind CSS CDN -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -39,28 +41,37 @@
 </head>
 <body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 h-full flex flex-col transition-colors duration-200">
 
+    <!-- Toast Notification -->
+    <div id="toast-banner" class="fixed bottom-5 right-5 z-50 hidden bg-slate-900 dark:bg-slate-700 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center space-x-2 transition-all">
+        <i class="fa-solid fa-circle-check text-brand-400"></i>
+        <span id="toast-message">Action completed</span>
+    </div>
+
     <!-- App Header -->
     <header class="bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-30 shadow-sm">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-            <div class="flex items-center space-x-3">
-                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center space-x-3 min-w-0">
+                <div class="bg-brand-600 text-white p-2 rounded-xl shadow-md shrink-0">
                     <i class="fa-solid fa-wallet text-xl"></i>
                 </div>
-                <div>
-                    <h1 class="text-lg font-bold tracking-tight">Kharcha Book</h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">Track. Save. Grow. • Auto-Backup Active</p>
+                <div class="truncate">
+                    <h1 class="text-lg font-bold tracking-tight truncate">Kharcha Book</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 truncate">Track. Save. Grow.</p>
                 </div>
             </div>
             
-            <div class="flex items-center space-x-3">
-                <span id="backup-badge" class="hidden md:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" title="Auto-backup is active">
+            <div class="flex items-center space-x-2 shrink-0">
+                <button id="pwa-install-btn" onclick="triggerPWAInstall()" class="hidden items-center px-3 py-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg shadow-xs transition">
+                    <i class="fa-solid fa-download mr-1.5"></i> Install App
+                </button>
+                <span id="backup-badge" class="hidden lg:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" title="Auto-backup is active">
                     <i class="fa-solid fa-shield-halved mr-1"></i> Auto-Backup On
                 </span>
                 <button onclick="toggleDarkMode()" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-700 transition" title="Toggle Theme">
                     <i id="theme-icon" class="fa-solid fa-moon"></i>
                 </button>
                 <button onclick="exportDataJSON()" class="hidden sm:inline-flex items-center px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-xs font-medium rounded-lg text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition">
-                    <i class="fa-solid fa-download mr-1.5"></i> Export Backup
+                    <i class="fa-solid fa-download mr-1.5"></i> Backup
                 </button>
                 <label class="inline-flex items-center px-3 py-1.5 border border-slate-300 dark:border-slate-600 text-xs font-medium rounded-lg text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer">
                     <i class="fa-solid fa-upload mr-1.5"></i> Restore
@@ -84,6 +95,7 @@
             </button>
             <button onclick="switchTab('borrowed')" id="nav-borrowed" class="tab-btn py-3 px-1 border-b-2 font-medium text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap flex items-center space-x-2">
                 <i class="fa-solid fa-hand-holding-dollar"></i> <span>Borrowed & Lent</span>
+                <span id="nav-due-badge" class="hidden ml-1 px-1.5 py-0.2 text-[10px] font-bold rounded-full bg-rose-600 text-white">0</span>
             </button>
             <button onclick="switchTab('reports')" id="nav-reports" class="tab-btn py-3 px-1 border-b-2 font-medium text-sm border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 whitespace-nowrap flex items-center space-x-2">
                 <i class="fa-solid fa-file-lines"></i> <span>Reports & Charts</span>
@@ -96,6 +108,22 @@
 
         <!-- TAB 1: DASHBOARD -->
         <section id="tab-dashboard" class="space-y-6">
+            <!-- Due Reminder Banner on Dashboard -->
+            <div id="dash-reminder-banner" class="hidden bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 p-4 rounded-2xl flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center space-x-3">
+                    <div class="p-2 bg-amber-500 text-white rounded-xl">
+                        <i class="fa-solid fa-bell"></i>
+                    </div>
+                    <div>
+                        <h4 id="dash-reminder-title" class="text-sm font-bold text-amber-900 dark:text-amber-200">Payment Reminders Due</h4>
+                        <p id="dash-reminder-sub" class="text-xs text-amber-700 dark:text-amber-300">You have lent/borrowed entries due soon or overdue.</p>
+                    </div>
+                </div>
+                <button onclick="switchTab('borrowed')" class="px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition">
+                    Review & Send Reminder
+                </button>
+            </div>
+
             <!-- Summary Metric Cards -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs">
@@ -248,11 +276,16 @@
             <div class="bg-white dark:bg-slate-800 p-5 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-xs flex items-center justify-between flex-wrap gap-4">
                 <div>
                     <h2 class="text-lg font-bold">Borrowed & Lent Ledger</h2>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Keep track of money you owe or others owe you with status tracking.</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Track due dates, send WhatsApp payment reminders, or share balance details.</p>
                 </div>
-                <button onclick="openBorrowModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm rounded-xl shadow-sm transition flex items-center space-x-2">
-                    <i class="fa-solid fa-plus"></i> <span>Add Record</span>
-                </button>
+                <div class="flex items-center space-x-2">
+                    <button onclick="enableBrowserNotifications()" id="btn-enable-notifs" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-medium text-xs rounded-xl transition flex items-center space-x-1.5">
+                        <i class="fa-solid fa-bell"></i> <span>Enable Alerts</span>
+                    </button>
+                    <button onclick="openBorrowModal()" class="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white font-medium text-sm rounded-xl shadow-sm transition flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i> <span>Add Record</span>
+                    </button>
+                </div>
             </div>
 
             <!-- Debts Table -->
@@ -261,13 +294,14 @@
                     <table class="w-full text-left border-collapse">
                         <thead>
                             <tr class="bg-slate-50 dark:bg-slate-900/50 text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
-                                <th class="p-4">Date</th>
+                                <th class="p-4">Date & Due</th>
                                 <th class="p-4">Type</th>
                                 <th class="p-4">Person</th>
                                 <th class="p-4">Note</th>
                                 <th class="p-4 text-right">Amount</th>
                                 <th class="p-4 text-center">Status</th>
-                                <th class="p-4 text-center">Action</th>
+                                <th class="p-4 text-center">Remind / Share</th>
+                                <th class="p-4 text-center">Actions</th>
                             </tr>
                         </thead>
                         <tbody id="borrow-table-body" class="divide-y divide-slate-100 dark:divide-slate-700 text-sm">
@@ -287,7 +321,7 @@
                 </div>
                 <div class="flex items-center space-x-3">
                     <button onclick="exportDataJSON()" class="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white font-medium text-sm rounded-xl shadow-sm transition flex items-center space-x-2">
-                        <i class="fa-solid fa-download"><span>Export Backup</span></i>
+                        <i class="fa-solid fa-download mr-1.5"></i> <span>Export Backup</span>
                     </button>
                 </div>
             </div>
@@ -295,7 +329,7 @@
             <!-- Auto-Backup Info Card -->
             <div class="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-5 rounded-2xl flex items-start space-x-4">
                 <div class="p-2 bg-emerald-600 text-white rounded-xl mt-0.5">
-                    <i class="fa-solid fa-shield-cat text-lg"></i>
+                    <i class="fa-solid fa-shield-halved text-lg"></i>
                 </div>
                 <div class="space-y-1">
                     <h4 class="font-bold text-emerald-900 dark:text-emerald-200 text-sm">Automatic Local Backup System Active</h4>
@@ -396,12 +430,12 @@
 
     <!-- MODAL: BORROW / LENT -->
     <div id="modal-borrow" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-700">
+        <div class="bg-white dark:bg-slate-800 rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200 dark:border-slate-700 max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-lg font-bold">Record Borrowed / Lent Money</h3>
                 <button onclick="closeModal('modal-borrow')" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"><i class="fa-solid fa-xmark text-lg"></i></button>
             </div>
-            <form id="form-borrow" onsubmit="saveBorrow(event)" class="space-y-4">
+            <form id="form-borrow" onsubmit="saveBorrow(event)" class="space-y-3.5">
                 <input type="hidden" id="borrow-id">
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Type</label>
@@ -410,21 +444,33 @@
                         <option value="borrowed">Borrowed (You took money)</option>
                     </select>
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Person Name</label>
-                    <input type="text" id="borrow-person" required placeholder="e.g. Rahul Sharma" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Person Name</label>
+                        <input type="text" id="borrow-person" required placeholder="e.g. Rahul Sharma" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Phone (Optional)</label>
+                        <input type="tel" id="borrow-phone" placeholder="e.g. 919876543210" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Amount (₹)</label>
                     <input type="number" step="0.01" id="borrow-amount" required placeholder="0.00" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
                 </div>
-                <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Date</label>
-                    <input type="date" id="borrow-date" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Given / Taken Date</label>
+                        <input type="date" id="borrow-date" required class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Reminder / Due Date</label>
+                        <input type="date" id="borrow-due-date" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    </div>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Note / Description</label>
-                    <input type="text" id="borrow-note" placeholder="e.g. Equipment purchase" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Note / Reason</label>
+                    <input type="text" id="borrow-note" placeholder="e.g. Trip expenses, Dinner split" class="w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-brand-500 focus:outline-none">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 uppercase mb-1">Status</label>
@@ -447,12 +493,39 @@
         const DB_NAME = 'KharchaBookDB';
         const DB_VERSION = 1;
         let db = null;
+        let deferredInstallPrompt = null;
 
         const EXPENSE_CATEGORIES = ['Food & Dining', 'Groceries', 'Utilities', 'Travel', 'Entertainment', 'Health', 'Rent', 'Shopping', 'Other'];
         const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Investments', 'Gift', 'Other Income'];
 
         let categoryPieChartInstance = null;
         let trendChartInstance = null;
+
+        // Capture PWA Install Prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) {
+                installBtn.classList.remove('hidden');
+                installBtn.classList.add('inline-flex');
+            }
+        });
+
+        async function triggerPWAInstall() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                showToast('Kharcha Book installed!');
+            }
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('pwa-install-btn');
+            if (installBtn) {
+                installBtn.classList.add('hidden');
+                installBtn.classList.remove('inline-flex');
+            }
+        }
 
         // Initialize IndexedDB
         function initDB() {
@@ -464,7 +537,6 @@
                 };
                 request.onsuccess = (event) => {
                     db = event.target.result;
-                    console.log("IndexedDB connected successfully.");
                     resolve(db);
                     initializeApp();
                 };
@@ -499,6 +571,7 @@
             setupDefaultDates();
             await checkAndRestoreAutoBackup();
             await refreshAllData();
+            checkDueRemindersAndNotify();
         }
 
         // --- AUTOMATIC BACKUP SYSTEM ---
@@ -523,7 +596,6 @@
                 if (tsEl) {
                     tsEl.textContent = `Last Auto-Backup: Today at ${timeStr} (${dateStr})`;
                 }
-                console.log("Auto-backup snapshot saved successfully.");
             } catch (err) {
                 console.error("Auto-backup failed:", err);
             }
@@ -532,29 +604,24 @@
         async function checkAndRestoreAutoBackup() {
             try {
                 const txs = await getAllRecords('transactions');
-                if (txs.length === 0) {
+                const debts = await getAllRecords('debts');
+                if (txs.length === 0 && debts.length === 0) {
                     const savedBackup = localStorage.getItem('kharcha_book_autobackup');
                     if (savedBackup) {
                         const parsed = JSON.parse(savedBackup);
-                        if (parsed.transactions && parsed.transactions.length > 0) {
-                            console.log("Restoring data from local auto-backup...");
-                            for (let t of parsed.transactions) {
+                        if ((parsed.transactions && parsed.transactions.length > 0) || (parsed.debts && parsed.debts.length > 0)) {
+                            for (let t of (parsed.transactions || [])) {
                                 delete t.id;
                                 await addRecord('transactions', t);
                             }
-                            if (parsed.budgets) {
-                                for (let b of parsed.budgets) {
-                                    delete b.id;
-                                    await addRecord('budgets', b).catch(() => {});
-                                }
+                            for (let b of (parsed.budgets || [])) {
+                                delete b.id;
+                                await addRecord('budgets', b).catch(() => {});
                             }
-                            if (parsed.debts) {
-                                for (let d of parsed.debts) {
-                                    delete d.id;
-                                    await addRecord('debts', d);
-                                }
+                            for (let d of (parsed.debts || [])) {
+                                delete d.id;
+                                await addRecord('debts', d);
                             }
-                            console.log("Auto-backup successfully restored!");
                         }
                     }
                 }
@@ -578,6 +645,9 @@
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('tx-date').value = today;
             document.getElementById('borrow-date').value = today;
+            
+            const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0];
+            document.getElementById('borrow-due-date').value = nextWeek;
             
             const currentMonth = today.substring(0, 7);
             document.getElementById('budget-modal-month').value = currentMonth;
@@ -693,6 +763,7 @@
             await renderDashboard();
         }
 
+        // --- TRANSACTIONS ---
         function openTransactionModal(type = 'expense', tx = null) {
             document.getElementById('form-transaction').reset();
             document.getElementById('tx-id').value = '';
@@ -738,6 +809,7 @@
             if (!document.getElementById('tab-transactions').classList.contains('hidden')) {
                 renderTransactionsTable();
             }
+            showToast('Transaction saved');
         }
 
         async function deleteTransaction(id) {
@@ -745,6 +817,7 @@
                 await deleteRecord('transactions', id);
                 await refreshAllData();
                 renderTransactionsTable();
+                showToast('Transaction deleted');
             }
         }
 
@@ -804,15 +877,14 @@
             openTransactionModal(tx.type, tx);
         }
 
+        // --- DASHBOARD ---
         async function renderDashboard() {
             const txs = await getAllRecords('transactions');
             const debts = await getAllRecords('debts');
 
-            let totalIncome = 0;
-            let totalExpense = 0;
-
             const now = new Date();
             const currentYearMonth = now.toISOString().substring(0, 7);
+            const todayStr = now.toISOString().split('T')[0];
 
             const chartMonthSelect = document.getElementById('dash-chart-month');
             if (chartMonthSelect.options.length === 0) {
@@ -846,12 +918,31 @@
             });
 
             let activeDebtsNet = 0;
+            let dueCount = 0;
             debts.forEach(d => {
                 if (d.status === 'pending') {
                     if (d.type === 'lent') activeDebtsNet += d.amount;
                     else activeDebtsNet -= d.amount;
+
+                    if (d.dueDate && d.dueDate <= todayStr) {
+                        dueCount++;
+                    }
                 }
             });
+
+            // Update due badge and dashboard reminder alert
+            const navBadge = document.getElementById('nav-due-badge');
+            const dashBanner = document.getElementById('dash-reminder-banner');
+            if (dueCount > 0) {
+                navBadge.textContent = dueCount;
+                navBadge.classList.remove('hidden');
+                dashBanner.classList.remove('hidden');
+                document.getElementById('dash-reminder-title').textContent = `${dueCount} Payment Reminder${dueCount > 1 ? 's' : ''} Due`;
+                document.getElementById('dash-reminder-sub').textContent = `You have ${dueCount} pending borrowed/lent record${dueCount > 1 ? 's' : ''} due today or overdue.`;
+            } else {
+                navBadge.classList.add('hidden');
+                dashBanner.classList.add('hidden');
+            }
 
             document.getElementById('dash-balance').textContent = `₹${netBalance.toFixed(2)}`;
             document.getElementById('dash-income').textContent = `₹${monthIncome.toFixed(2)}`;
@@ -953,6 +1044,7 @@
             });
         }
 
+        // --- BUDGET ---
         async function renderBudgetView() {
             const txs = await getAllRecords('transactions');
             const budgets = await getAllRecords('budgets');
@@ -1058,8 +1150,10 @@
 
             closeModal('modal-budget');
             renderBudgetView();
+            showToast('Budget updated');
         }
 
+        // --- BORROWED & LENT + REMINDERS & SHARING ---
         function openBorrowModal(record = null) {
             document.getElementById('form-borrow').reset();
             document.getElementById('borrow-id').value = '';
@@ -1069,8 +1163,10 @@
                 document.getElementById('borrow-id').value = record.id;
                 document.getElementById('borrow-type').value = record.type;
                 document.getElementById('borrow-person').value = record.person;
+                document.getElementById('borrow-phone').value = record.phone || '';
                 document.getElementById('borrow-amount').value = record.amount;
                 document.getElementById('borrow-date').value = record.date;
+                document.getElementById('borrow-due-date').value = record.dueDate || '';
                 document.getElementById('borrow-note').value = record.note || '';
                 document.getElementById('borrow-status').value = record.status;
             }
@@ -1082,10 +1178,12 @@
             const idVal = document.getElementById('borrow-id').value;
             const record = {
                 type: document.getElementById('borrow-type').value,
-                person: document.getElementById('borrow-person').value,
+                person: document.getElementById('borrow-person').value.trim(),
+                phone: document.getElementById('borrow-phone').value.trim(),
                 amount: parseFloat(document.getElementById('borrow-amount').value),
                 date: document.getElementById('borrow-date').value,
-                note: document.getElementById('borrow-note').value,
+                dueDate: document.getElementById('borrow-due-date').value,
+                note: document.getElementById('borrow-note').value.trim(),
                 status: document.getElementById('borrow-status').value
             };
 
@@ -1099,6 +1197,7 @@
             closeModal('modal-borrow');
             renderBorrowTable();
             renderDashboard();
+            showToast('Record saved');
         }
 
         async function deleteBorrow(id) {
@@ -1106,6 +1205,7 @@
                 await deleteRecord('debts', id);
                 renderBorrowTable();
                 renderDashboard();
+                showToast('Record deleted');
             }
         }
 
@@ -1117,6 +1217,105 @@
                 await updateRecord('debts', d);
                 renderBorrowTable();
                 renderDashboard();
+                showToast(`Marked as ${d.status}`);
+            }
+        }
+
+        function buildReminderMessage(d) {
+            const dueLine = d.dueDate ? `
+Due Date: ${d.dueDate}` : '';
+            const noteLine = d.note ? `
+Note: ${d.note}` : '';
+            if (d.type === 'lent') {
+                return `Hi ${d.person}, this is a friendly reminder regarding ₹${d.amount.toFixed(2)} lent on ${d.date}.${dueLine}${noteLine}
+
+Sent via Kharcha Book`;
+            } else {
+                return `Hi ${d.person}, keeping track of ₹${d.amount.toFixed(2)} borrowed on ${d.date}.${dueLine}${noteLine}
+
+Sent via Kharcha Book`;
+            }
+        }
+
+        function sendWhatsAppReminder(d) {
+            const message = buildReminderMessage(d);
+            const encodedText = encodeURIComponent(message);
+            const cleanPhone = (d.phone || '').replace(/[^0-9]/g, '');
+            const url = cleanPhone
+                ? `https://wa.me/${cleanPhone}?text=${encodedText}`
+                : `https://api.whatsapp.com/send?text=${encodedText}`;
+            window.open(url, '_blank');
+        }
+
+        async function shareBorrowRecord(d) {
+            const message = buildReminderMessage(d);
+            if (navigator.share) {
+                try {
+                    await navigator.share({
+                        title: `Kharcha Book Reminder - ${d.person}`,
+                        text: message
+                    });
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        copyToClipboardFallback(message);
+                    }
+                }
+            } else {
+                copyToClipboardFallback(message);
+            }
+        }
+
+        function copyToClipboardFallback(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast('Reminder message copied to clipboard!'))
+                    .catch(() => alert(text));
+            } else {
+                alert(text);
+            }
+        }
+
+        async function enableBrowserNotifications() {
+            if (!('Notification' in window)) {
+                alert('Notifications are not supported in this browser.');
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm === 'granted') {
+                showToast('Due date alerts enabled!');
+                checkDueRemindersAndNotify(true);
+            } else {
+                showToast('Notification permission denied.');
+            }
+        }
+
+        async function checkDueRemindersAndNotify(force = false) {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            const debts = await getAllRecords('debts');
+            const todayStr = new Date().toISOString().split('T')[0];
+            const dueItems = debts.filter(d => d.status === 'pending' && d.dueDate && d.dueDate <= todayStr);
+            if (dueItems.length > 0) {
+                const lastNotifDate = localStorage.getItem('kharcha_last_notif_date');
+                if (force || lastNotifDate !== todayStr) {
+                    localStorage.setItem('kharcha_last_notif_date', todayStr);
+                    const first = dueItems[0];
+                    new Notification('Kharcha Book Payment Reminder', {
+                        body: `${dueItems.length} pending item(s) due! E.g., ${first.person}: ₹${first.amount.toFixed(2)}`,
+                        icon: 'icon-192.png'
+                    });
+                }
+            }
+        }
+
+        function getDueBadgeHtml(d) {
+            if (d.status === 'settled' || !d.dueDate) return '';
+            const todayStr = new Date().toISOString().split('T')[0];
+            if (d.dueDate < todayStr) {
+                return `<span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300">Overdue (${d.dueDate})</span>`;
+            } else if (d.dueDate === todayStr) {
+                return `<span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">Due Today</span>`;
+            } else {
+                return `<span class="inline-block mt-1 text-[11px] text-slate-400">Due: ${d.dueDate}</span>`;
             }
         }
 
@@ -1128,19 +1327,29 @@
             tbody.innerHTML = '';
 
             if (debts.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">No borrowed or lent records found.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">No borrowed or lent records found.</td></tr>`;
                 return;
             }
 
             debts.forEach(d => {
                 const isLent = d.type === 'lent';
                 const isSettled = d.status === 'settled';
+                const dueHtml = getDueBadgeHtml(d);
+                const phoneSub = d.phone ? `<div class="text-[11px] text-slate-400">${escapeHtml(d.phone)}</div>` : '';
+                const serialized = JSON.stringify(d).replace(/'/g, "&#39;");
+
                 const tr = document.createElement('tr');
                 tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-900/40 transition';
                 tr.innerHTML = `
-                    <td class="p-4 whitespace-nowrap text-slate-600 dark:text-slate-300">${d.date}</td>
+                    <td class="p-4 whitespace-nowrap text-slate-600 dark:text-slate-300">
+                        <div>${d.date}</div>
+                        ${dueHtml}
+                    </td>
                     <td class="p-4"><span class="px-2.5 py-1 rounded-full text-xs font-semibold ${isLent ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-400' : 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}">${isLent ? 'Lent' : 'Borrowed'}</span></td>
-                    <td class="p-4 font-medium">${escapeHtml(d.person)}</td>
+                    <td class="p-4 font-medium">
+                        <div>${escapeHtml(d.person)}</div>
+                        ${phoneSub}
+                    </td>
                     <td class="p-4 text-slate-500 dark:text-slate-400">${escapeHtml(d.note || '-')}</td>
                     <td class="p-4 text-right font-bold text-slate-900 dark:text-white">₹${d.amount.toFixed(2)}</td>
                     <td class="p-4 text-center">
@@ -1149,7 +1358,15 @@
                         </button>
                     </td>
                     <td class="p-4 text-center whitespace-nowrap">
-                        <button onclick='openBorrowModal(${JSON.stringify(d)})' class="p-1.5 text-slate-400 hover:text-brand-600 transition" title="Edit"><i class="fa-solid fa-pen"></i></button>
+                        <button onclick='sendWhatsAppReminder(${serialized})' class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:hover:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300 text-xs font-semibold transition" title="Send WhatsApp Reminder">
+                            <i class="fa-brands fa-whatsapp"></i> Remind
+                        </button>
+                        <button onclick='shareBorrowRecord(${serialized})' class="p-1.5 ml-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-600 dark:text-slate-200 text-xs transition" title="Share / Copy">
+                            <i class="fa-solid fa-share-nodes"></i>
+                        </button>
+                    </td>
+                    <td class="p-4 text-center whitespace-nowrap">
+                        <button onclick='openBorrowModal(${serialized})' class="p-1.5 text-slate-400 hover:text-brand-600 transition" title="Edit"><i class="fa-solid fa-pen"></i></button>
                         <button onclick="deleteBorrow(${d.id})" class="p-1.5 text-slate-400 hover:text-rose-600 transition ml-2" title="Delete"><i class="fa-solid fa-trash"></i></button>
                     </td>
                 `;
@@ -1157,6 +1374,7 @@
             });
         }
 
+        // --- REPORTS ---
         async function renderReportsView() {
             const txs = await getAllRecords('transactions');
 
@@ -1216,6 +1434,7 @@
             });
         }
 
+        // --- BACKUP & RESTORE ---
         async function exportDataJSON() {
             const txs = await getAllRecords('transactions');
             const budgets = await getAllRecords('budgets');
@@ -1235,6 +1454,7 @@
             document.body.appendChild(dlAnchor);
             dlAnchor.click();
             dlAnchor.remove();
+            showToast('Backup exported');
         }
 
         async function importDataJSON(event) {
@@ -1245,7 +1465,7 @@
             reader.onload = async function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (!data.transactions) {
+                    if (!data.transactions && !data.debts) {
                         alert("Invalid backup file format.");
                         return;
                     }
@@ -1269,7 +1489,7 @@
                                 await addRecord('debts', d);
                             }
                         }
-                        alert("Backup restored successfully!");
+                        showToast('Backup restored successfully!');
                         await refreshAllData();
                         switchTab('dashboard');
                     }
@@ -1280,12 +1500,24 @@
             reader.readAsText(file);
         }
 
+        // --- SERVICE WORKER ---
         function registerServiceWorker() {
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.register('sw.js')
                     .then(() => console.log('Service Worker registered successfully.'))
                     .catch(err => console.log('Service Worker registration failed:', err));
             }
+        }
+
+        // --- UTILS ---
+        function showToast(msg) {
+            const banner = document.getElementById('toast-banner');
+            document.getElementById('toast-message').textContent = msg;
+            banner.classList.remove('hidden');
+            clearTimeout(window.toastTimer);
+            window.toastTimer = setTimeout(() => {
+                banner.classList.add('hidden');
+            }, 3000);
         }
 
         function closeModal(modalId) {
@@ -1299,7 +1531,7 @@
         }
 
         function escapeHtml(str) {
-            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+            return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
         }
 
         function setupTheme() {
